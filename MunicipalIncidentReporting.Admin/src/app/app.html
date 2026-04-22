@@ -1,0 +1,293 @@
+<main class="dashboard-shell">
+  <section class="hero-card">
+    <div class="hero-copy">
+      <p class="eyebrow">Municipal Incident Desk</p>
+      <h1>Operational dashboard for citizen reports</h1>
+      <p class="hero-text">
+        Review new incidents, inspect evidence, validate location data, and follow each case from intake to resolution.
+      </p>
+    </div>
+
+    <div class="hero-stats">
+      <article>
+        <span>Total Reports</span>
+        <strong>{{ reports().length }}</strong>
+      </article>
+      <article>
+        <span>Selected Status</span>
+        <strong>{{ selectedReport()?.status || 'None' }}</strong>
+      </article>
+      <article>
+        <span>Focus Folio</span>
+        <strong>{{ selectedReport()?.folio || 'No selection' }}</strong>
+      </article>
+    </div>
+  </section>
+
+  <section class="filters-card">
+    <div class="filters-header">
+      <div>
+        <p class="section-label">Filters</p>
+        <h2>Find the incidents that need attention</h2>
+      </div>
+
+      <div class="filters-actions">
+        <button type="button" class="ghost-button" (click)="clearFilters()">Reset</button>
+        <button type="button" class="primary-button" (click)="loadReports()">Apply filters</button>
+      </div>
+    </div>
+
+    <div class="filters-grid">
+      <label>
+        <span>Status</span>
+        <select [(ngModel)]="filters.status">
+          <option value="">All statuses</option>
+          @for (status of statusOptions(); track status) {
+            <option [value]="status">{{ status }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        <span>Category</span>
+        <select [(ngModel)]="filters.category">
+          <option value="">All categories</option>
+          @for (category of categoryOptions(); track category) {
+            <option [value]="category">{{ category }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        <span>Date from</span>
+        <input type="date" [(ngModel)]="filters.dateFrom" />
+      </label>
+
+      <label>
+        <span>Date to</span>
+        <input type="date" [(ngModel)]="filters.dateTo" />
+      </label>
+
+      <label class="search-field">
+        <span>Search</span>
+        <input
+          type="text"
+          [(ngModel)]="filters.search"
+          placeholder="Search by folio or phone number"
+        />
+      </label>
+    </div>
+  </section>
+
+  @if (errorMessage()) {
+    <section class="state-banner error">{{ errorMessage() }}</section>
+  }
+
+  @if (isLoading()) {
+    <section class="state-banner">Loading reports...</section>
+  }
+
+  <section class="workspace-grid">
+    <article class="table-card">
+      <div class="table-card__header">
+        <div>
+          <p class="section-label">Incident Reports</p>
+          <h2>Field queue</h2>
+        </div>
+        <span>{{ reports().length }} records</span>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Status</th>
+              <th>Category</th>
+              <th>Phone Number</th>
+              <th>Created At</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (report of reports(); track trackByReportId($index, report)) {
+              <tr
+                (click)="selectReport(report)"
+                [class.active]="selectedReport()?.id === report.id"
+              >
+                <td>
+                  <strong>{{ report.folio }}</strong>
+                  <small>{{ report.citizenName }}</small>
+                </td>
+                <td>
+                  <span class="status-pill">{{ report.status }}</span>
+                </td>
+                <td>{{ report.category }}</td>
+                <td>{{ report.phoneNumber }}</td>
+                <td>{{ report.createdAt | date: 'medium' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-state">
+                  No reports matched the current filters.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <aside class="details-card">
+      @if (selectedReport(); as report) {
+        <header class="details-header">
+          <div>
+            <p class="section-label">Details</p>
+            <h2>{{ report.folio }}</h2>
+          </div>
+          <span class="status-badge">{{ report.status }}</span>
+        </header>
+
+        <section class="details-block">
+          <h3>Description</h3>
+          <p>{{ report.description }}</p>
+        </section>
+
+        <section class="details-block">
+          <div class="details-block__title">
+            <h3>Status Tracking</h3>
+            <span>Update the operational state</span>
+          </div>
+
+          <div class="status-form">
+            <label>
+              <span>New status</span>
+              <select [(ngModel)]="statusForm.status">
+                @for (status of availableStatuses; track status) {
+                  <option [value]="status">{{ status }}</option>
+                }
+              </select>
+            </label>
+
+            <label>
+              <span>Changed by</span>
+              <input type="text" [(ngModel)]="statusForm.changedBy" placeholder="Admin Dashboard" />
+            </label>
+
+            <label class="status-form__full">
+              <span>Notes</span>
+              <input
+                type="text"
+                [(ngModel)]="statusForm.notes"
+                placeholder="Add context for this status change"
+              />
+            </label>
+
+            <button
+              type="button"
+              class="primary-button status-form__button"
+              [disabled]="isUpdatingStatus()"
+              (click)="updateSelectedReportStatus()"
+            >
+              {{ isUpdatingStatus() ? 'Saving...' : 'Update status' }}
+            </button>
+          </div>
+
+          @if (statusUpdateMessage()) {
+            <p class="success-copy">{{ statusUpdateMessage() }}</p>
+          }
+        </section>
+
+        <section class="details-block detail-meta">
+          <div>
+            <span>Citizen</span>
+            <strong>{{ report.citizenName }}</strong>
+          </div>
+          <div>
+            <span>Phone Number</span>
+            <strong>{{ report.phoneNumber }}</strong>
+          </div>
+          <div>
+            <span>Category</span>
+            <strong>{{ report.category }}</strong>
+          </div>
+          <div>
+            <span>Address</span>
+            <strong>{{ report.address }}</strong>
+          </div>
+        </section>
+
+        <section class="details-block">
+          <div class="details-block__title">
+            <h3>Evidence Image</h3>
+            <span>{{ report.images.length }} file(s)</span>
+          </div>
+
+          @if (report.images.length > 0) {
+            <img
+              class="evidence-image"
+              [src]="report.images[0].url"
+              [alt]="report.images[0].fileName"
+            />
+          } @else {
+            <p class="muted-copy">No image available for this report.</p>
+          }
+        </section>
+
+        <section class="details-block">
+          <div class="details-block__title">
+            <h3>Map Coordinates</h3>
+            @if (hasCoordinates(report)) {
+              <a [href]="mapUrl(report)" target="_blank" rel="noopener">Open map</a>
+            }
+          </div>
+
+          @if (hasCoordinates(report)) {
+            <div class="coordinate-box">
+              <div>
+                <span>Latitude</span>
+                <strong>{{ report.latitude }}</strong>
+              </div>
+              <div>
+                <span>Longitude</span>
+                <strong>{{ report.longitude }}</strong>
+              </div>
+            </div>
+          } @else {
+            <p class="muted-copy">No coordinates were captured for this report.</p>
+          }
+        </section>
+
+        <section class="details-block">
+          <div class="details-block__title">
+            <h3>Status History</h3>
+            <span>{{ report.statusHistory.length }} event(s)</span>
+          </div>
+
+          <div class="timeline">
+            @for (entry of report.statusHistory; track trackByHistoryId($index, entry)) {
+              <article class="timeline-entry">
+                <div class="timeline-entry__dot"></div>
+                <div class="timeline-entry__content">
+                  <header>
+                    <strong>{{ entry.status }}</strong>
+                    <span>{{ entry.changedAtUtc | date: 'medium' }}</span>
+                  </header>
+                  <p>{{ entry.notes }}</p>
+                  <small>Changed by {{ entry.changedBy }}</small>
+                </div>
+              </article>
+            } @empty {
+              <p class="muted-copy">No status history available.</p>
+            }
+          </div>
+        </section>
+      } @else {
+        <div class="empty-selection">
+          <p class="section-label">Details</p>
+          <h2>Select a report</h2>
+          <p>Choose a row from the table to inspect description, image, location, and status history.</p>
+        </div>
+      }
+    </aside>
+  </section>
+</main>
